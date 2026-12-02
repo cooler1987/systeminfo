@@ -37,7 +37,6 @@ android {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
             java.setSrcDirs(listOf("."))
-            java.filter.include("Main.kt")
             res.setSrcDirs(emptyList<String>())
             assets.setSrcDirs(emptyList<String>())
         }
