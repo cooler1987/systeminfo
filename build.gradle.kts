@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24"
 }
 
+layout.buildDirectory.set(file("${System.getProperty("java.io.tmpdir")}/sysmonitor-build"))
+
 android {
     namespace = "com.sysmonitor.overlay"
     compileSdk = 34
