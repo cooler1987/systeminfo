@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24"
 }
 
+// 产物仍然落在 /tmp，与你原来的 CI 路径保持一致
+layout.buildDirectory.set(file("${System.getProperty("java.io.tmpdir")}/sysmonitor-build"))
+
 android {
     namespace = "com.sysmonitor.overlay"
     compileSdk = 34
