@@ -5,6 +5,13 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,10 +26,12 @@ jobs:
           java-version: 17
 
       - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
         run: |
-          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -30,10 +39,18 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Release APK
-        run: gradle assembleRelease
+        run: gradle --no-daemon --stacktrace assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SysMonitor-release-apk
-          path: /tmp/sysmonitor-build/outputs/apk/release/*.apk
+          path: build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload mapping (R8)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysMonitor-mapping
+          path: build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
