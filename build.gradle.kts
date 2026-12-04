@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24"
 }
 
-layout.buildDirectory.set(file("${System.getProperty("java.io.tmpdir")}/sysmonitor-build"))
-
 android {
     namespace = "com.sysmonitor.overlay"
     compileSdk = 34
@@ -13,8 +11,8 @@ android {
         applicationId = "com.sysmonitor.overlay"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
@@ -22,6 +20,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // TODO 自用可先用 debug 签名；要分发就换成自己的 keystore
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -37,6 +36,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            // 保持“单文件 + 无 res 目录”的结构：源码就在仓库根目录
             manifest.srcFile("AndroidManifest.xml")
             java.setSrcDirs(listOf("."))
             res.setSrcDirs(emptyList<String>())
@@ -45,6 +45,7 @@ android {
     }
 }
 
+// 根目录里还躺着 build.gradle.kts / settings.gradle.kts，别让 Kotlin 把它们当源码
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     exclude("**/*.kts")
 }
