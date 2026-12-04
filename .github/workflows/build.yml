@@ -5,6 +5,13 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,11 +25,24 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # 不用 android-actions/setup-android：runner 自带的 cmdline-tools 16.0 会让它
+      # 去解析已下线的 "tools" 包并以 exit 1 退出。直接复用镜像里现成的 SDK。
       - name: Setup Android SDK
         run: |
-          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER=$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found under $SDK_ROOT"
+            ls -R "$SDK_ROOT/cmdline-tools" || true
+            exit 1
+          fi
+          echo "using $SDKMANAGER"
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -30,10 +50,18 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Release APK
-        run: gradle assembleRelease
+        run: gradle --no-daemon assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SysMonitor-release-apk
           path: /tmp/sysmonitor-build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload mapping (R8)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysMonitor-mapping
+          path: /tmp/sysmonitor-build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
